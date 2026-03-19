@@ -1,0 +1,7 @@
+skip_list:
+  - yaml[line-length]
+  - name[template]
+  - fqcn[action-core]
+warn_list:
+  - experimental
+  - command-instead-of-module

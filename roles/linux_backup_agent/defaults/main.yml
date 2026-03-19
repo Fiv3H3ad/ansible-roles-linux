@@ -1,0 +1,5 @@
+---
+linux_backup_veeam_repo_url: ""
+linux_backup_target: "/mnt/backup"
+linux_backup_schedule: "0 2 * * *"
+linux_backup_retention_points: 7

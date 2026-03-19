@@ -1,0 +1,69 @@
+---
+- name: Add Veeam APT repository
+  ansible.builtin.apt_repository:
+    repo: "deb [trusted=yes] {{ linux_backup_veeam_repo_url }} ./"
+    filename: veeam
+    state: present
+  when: linux_backup_veeam_repo_url | length > 0
+
+- name: Update apt cache after adding Veeam repository
+  ansible.builtin.apt:
+    update_cache: true
+
+- name: Install Veeam Agent for Linux
+  ansible.builtin.apt:
+    name: veeam-agent
+    state: present
+
+- name: Ensure backup target directory exists
+  ansible.builtin.file:
+    path: "{{ linux_backup_target }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Check if Veeam backup job exists
+  ansible.builtin.shell:
+    cmd: veeamconfig job list 2>/dev/null | grep -c "VeeamBackupJob"
+  register: linux_backup_job_check
+  changed_when: false
+  failed_when: false
+
+- name: Create Veeam backup repository
+  ansible.builtin.shell:
+    cmd: >
+      veeamconfig repository create
+      --name "LocalBackupRepo"
+      --location "{{ linux_backup_target }}"
+  register: linux_backup_repo_result
+  changed_when: linux_backup_repo_result.rc == 0
+  failed_when:
+    - linux_backup_repo_result.rc != 0
+    - "'already exists' not in linux_backup_repo_result.stderr"
+  when: linux_backup_job_check.stdout | int == 0
+
+- name: Get repository ID
+  ansible.builtin.shell:
+    cmd: veeamconfig repository list | grep "LocalBackupRepo" | awk '{print $1}'
+  register: linux_backup_repo_id
+  changed_when: false
+  when: linux_backup_job_check.stdout | int == 0
+
+- name: Create Veeam backup job
+  ansible.builtin.shell:
+    cmd: >
+      veeamconfig job create entireworkload
+      --name "VeeamBackupJob"
+      --repoId "{{ linux_backup_repo_id.stdout }}"
+      --maxPoints "{{ linux_backup_retention_points }}"
+      --compressionLevel 6
+  when: linux_backup_job_check.stdout | int == 0
+
+- name: Configure backup schedule
+  ansible.builtin.shell:
+    cmd: >
+      veeamconfig schedule set
+      --jobId "$(veeamconfig job list | grep VeeamBackupJob | awk '{print $1}')"
+      --daily --at "{{ linux_backup_schedule.split(' ')[1] }}:{{ linux_backup_schedule.split(' ')[0] }}"
+  changed_when: false

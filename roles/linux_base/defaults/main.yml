@@ -1,0 +1,20 @@
+---
+linux_base_hostname: "{{ inventory_hostname }}"
+linux_base_timezone: "Europe/Zurich"
+linux_base_locale: "de_CH.UTF-8"
+
+linux_base_ssh_password_auth: true
+linux_base_ssh_max_auth_tries: 3
+
+linux_base_essential_packages:
+  - curl
+  - wget
+  - vim
+  - htop
+  - net-tools
+  - dnsutils
+  - open-vm-tools
+  - python3
+  - python3-pip
+  - ufw
+  - unattended-upgrades

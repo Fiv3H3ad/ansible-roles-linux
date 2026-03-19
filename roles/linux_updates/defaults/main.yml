@@ -1,0 +1,4 @@
+---
+linux_updates_upgrade_type: "safe"
+linux_updates_auto_reboot: false
+linux_updates_auto_reboot_time: "02:00"

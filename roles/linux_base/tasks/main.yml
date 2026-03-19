@@ -1,0 +1,74 @@
+---
+- name: Set system hostname
+  ansible.builtin.hostname:
+    name: "{{ linux_base_hostname }}"
+
+- name: Configure system timezone
+  ansible.builtin.timezone:
+    name: "{{ linux_base_timezone }}"
+
+- name: Generate locale
+  ansible.builtin.command:
+    cmd: "locale-gen {{ linux_base_locale }}"
+  changed_when: false
+
+- name: Set default locale
+  ansible.builtin.lineinfile:
+    path: /etc/default/locale
+    regexp: '^LANG='
+    line: "LANG={{ linux_base_locale }}"
+    create: true
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install essential packages
+  ansible.builtin.apt:
+    name: "{{ linux_base_essential_packages }}"
+    state: present
+
+- name: Disable SSH root login
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PermitRootLogin'
+    line: "PermitRootLogin no"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd
+
+- name: Configure SSH password authentication
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?PasswordAuthentication'
+    line: "PasswordAuthentication {{ 'yes' if linux_base_ssh_password_auth else 'no' }}"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd
+
+- name: Set SSH MaxAuthTries
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: '^#?MaxAuthTries'
+    line: "MaxAuthTries {{ linux_base_ssh_max_auth_tries }}"
+    validate: "sshd -t -f %s"
+  notify: Restart sshd
+
+- name: Enable UFW firewall
+  community.general.ufw:
+    state: enabled
+    policy: deny
+
+- name: Allow SSH through UFW
+  community.general.ufw:
+    rule: allow
+    port: "22"
+    proto: tcp
+
+- name: Enable and start systemd-timesyncd for NTP
+  ansible.builtin.systemd:
+    name: systemd-timesyncd
+    enabled: true
+    state: started

@@ -1,0 +1,49 @@
+---
+- name: Install required dependencies for Azure Monitor Agent
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+    state: present
+    update_cache: true
+
+- name: Download Azure Monitor Agent installer
+  ansible.builtin.get_url:
+    url: "https://aka.ms/azcmagent"
+    dest: /tmp/install_linux_azcmagent.sh
+    mode: "0755"
+  when: linux_monitoring_ama_version == "latest"
+
+- name: Download specific version of Azure Monitor Agent installer
+  ansible.builtin.get_url:
+    url: "https://aka.ms/azcmagent-{{ linux_monitoring_ama_version }}"
+    dest: /tmp/install_linux_azcmagent.sh
+    mode: "0755"
+  when: linux_monitoring_ama_version != "latest"
+
+- name: Install Azure Monitor Agent
+  ansible.builtin.shell:
+    cmd: bash /tmp/install_linux_azcmagent.sh
+    creates: /usr/bin/azcmagent
+
+- name: Register agent with Log Analytics workspace
+  ansible.builtin.shell:
+    cmd: >
+      azcmagent connect
+      --workspace-id "{{ linux_monitoring_workspace_id }}"
+      --workspace-key "{{ linux_monitoring_workspace_key }}"
+  register: linux_monitoring_register_result
+  changed_when: "'already connected' not in linux_monitoring_register_result.stdout"
+  failed_when:
+    - linux_monitoring_register_result.rc != 0
+    - "'already connected' not in linux_monitoring_register_result.stdout"
+  when:
+    - linux_monitoring_workspace_id | length > 0
+    - linux_monitoring_workspace_key | length > 0
+
+- name: Clean up installer
+  ansible.builtin.file:
+    path: /tmp/install_linux_azcmagent.sh
+    state: absent

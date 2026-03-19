@@ -1,0 +1,14 @@
+---
+linux_nginx_worker_processes: "auto"
+linux_nginx_worker_connections: 1024
+linux_nginx_client_max_body_size: "64m"
+
+linux_nginx_vhosts: []
+# Example:
+# linux_nginx_vhosts:
+#   - server_name: "example.com"
+#     root: "/var/www/example.com"
+#     index: "index.html"
+#     listen: 80
+#     ssl_cert: ""
+#     ssl_key: ""
